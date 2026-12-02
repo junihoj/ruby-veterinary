@@ -1,0 +1,88 @@
+name: Repository CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: repo-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  submodules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Show pinned submodule commits
+        run: git submodule status --recursive
+
+      - name: Verify submodules are clean
+        run: |
+          git submodule foreach --recursive 'git status --porcelain | grep . && exit 1 || true'
+
+      - name: Validate development compose file
+        run: docker compose -f infrastructure/docker-compose.dev.yml config --quiet
+
+      - name: Verify documentation OpenAPI exists
+        run: test -f ruby-veterinary-docs/openapi/openapi.json
+
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ruby
+          POSTGRES_PASSWORD: ruby_dev
+          POSTGRES_DB: ruby_veterinary_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ruby -d ruby_veterinary_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ruby-veterinary-api/pnpm-lock.yaml
+
+      - name: Install API dependencies
+        working-directory: ruby-veterinary-api
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma client
+        working-directory: ruby-veterinary-api
+        env:
+          DATABASE_URL: postgresql://ruby:ruby_dev@localhost:5432/ruby_veterinary_dev
+        run: pnpm prisma generate
+
+      - name: Verify API contract matches pinned docs
+        working-directory: ruby-veterinary-api
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://ruby:ruby_dev@localhost:5432/ruby_veterinary_dev
+          JWT_ACCESS_SECRET: ci-access-secret-not-for-production
+          JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production
+          JOBS_ENABLED: "false"
+          OUTBOX_POLL_MS: "0"
+          SWAGGER_ENABLED: "false"
+          DOCS_REPO_PATH: ${{ github.workspace }}/ruby-veterinary-docs
+        run: |
+          pnpm openapi:export
+          pnpm openapi:check
