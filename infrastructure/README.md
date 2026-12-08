@@ -6,8 +6,9 @@ Development-only infrastructure for the ruby-veterinary workspace.
 
 | Service | Image | Host ports | Purpose |
 |---------|-------|-----------|---------|
-| `postgres` | `postgres:16-alpine` | container `5432`, published on host **`5433`** | Dev/test database (`ruby_veterinary_dev`, `ruby_veterinary_test`) |
+| `postgres` | `pgvector/pgvector:pg16` | container `5432`, published on host **`5433`** | Dev/test database (`ruby_veterinary_dev`, `ruby_veterinary_test`) |
 | `seaweedfs` | `chrislusf/seaweedfs:3.99` (pinned by digest) | container `8333` (S3 API) and `9333` (master UI), published as-is | Dev object storage behind the S3 API (ADR-0016) |
+| `mailpit` | `axllent/mailpit:v1.34.1` (pinned by digest) | `1025` (SMTP) and `8025` (web inbox) | Development SMTP sink for transactional email and newsletter flows |
 
 The host port is **5433** so the compose database never collides with any locally
 installed PostgreSQL service. API credentials live in `ruby-veterinary-api/.env`
@@ -43,4 +44,11 @@ postgresql://ruby:ruby_dev@localhost:5433/ruby_veterinary_dev
 postgresql://ruby:ruby_dev@localhost:5433/ruby_veterinary_test
 S3 API:           http://localhost:8333  (ListBuckets XML = ready)
 SeaweedFS master: http://localhost:9333  (UI + /cluster/status)
+Mailpit SMTP:     localhost:1025        (no auth in dev)
+Mailpit inbox:    http://localhost:8025
 ```
+
+Mailpit is development-only. The API's production boot guard rejects
+`EMAIL_TRANSPORT=console` and `EMAIL_TRANSPORT=json`; see
+`ruby-veterinary-docs/runbooks/email-notifications.md` for the full SMTP,
+template, retry, and newsletter runbook.
