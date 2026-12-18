@@ -31,6 +31,11 @@ jobs:
       - name: Verify documentation OpenAPI exists
         run: test -f ruby-veterinary-docs/openapi/openapi.json
 
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   contract:
     runs-on: ubuntu-latest
     services:
