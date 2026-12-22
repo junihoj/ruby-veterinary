@@ -36,6 +36,57 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  frontend:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ruby-veterinary-web-frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: ruby-veterinary-web-frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify vendored OpenAPI matches pinned docs
+        working-directory: ruby-veterinary-web-frontend
+        run: diff -u ../ruby-veterinary-docs/openapi/openapi.json contracts/openapi.json
+
+      - name: Lint
+        working-directory: ruby-veterinary-web-frontend
+        run: pnpm lint
+
+      - name: Architecture boundaries
+        working-directory: ruby-veterinary-web-frontend
+        run: pnpm boundaries
+
+      - name: OpenAPI generated types drift
+        working-directory: ruby-veterinary-web-frontend
+        run: pnpm contract:check
+
+      - name: Typecheck
+        working-directory: ruby-veterinary-web-frontend
+        run: pnpm typecheck
+
+      - name: Unit and component tests
+        working-directory: ruby-veterinary-web-frontend
+        run: pnpm test
+
+      - name: Production build
+        working-directory: ruby-veterinary-web-frontend
+        run: pnpm build
+
   contract:
     runs-on: ubuntu-latest
     services:
