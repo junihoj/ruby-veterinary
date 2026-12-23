@@ -169,6 +169,9 @@ jobs:
           S3_ACCESS_KEY: dev
           S3_SECRET_KEY: dev
           S3_BUCKET: ruby-veterinary
+          PAYMENT_PROVIDER: mock
+          PAYMENT_WEBHOOK_SECRET: ci-payment-webhook-secret-not-for-production
+          PAYMENT_CALLBACK_URL: http://localhost:3001/checkout/return
         run: |
           nohup pnpm start > /tmp/rv-api.log 2>&1 &
           for i in $(seq 1 60); do
@@ -196,6 +199,10 @@ jobs:
           API_INTERNAL_URL: http://localhost:3000/api/v1
           APP_ORIGIN: http://localhost:3001
           NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1
+          API_PUBLIC_ORIGIN: http://localhost:3000
+          STORAGE_PUBLIC_ORIGIN: http://localhost:8333
+          MEDIA_PUBLIC_ORIGINS: http://localhost:8333
+          PAYMENT_WEBHOOK_SECRET: ci-payment-webhook-secret-not-for-production
           NEXT_PUBLIC_CHAT_ENABLED: "false"
           NEXT_PUBLIC_CHAT_SOCKET_PATH: /api/v1/chat/socket.io
         run: pnpm test:e2e
