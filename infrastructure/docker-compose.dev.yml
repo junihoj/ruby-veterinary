@@ -74,6 +74,25 @@ services:
       retries: 12
       start_period: 5s
 
+  embeddings:
+    # Local Hugging Face Text Embeddings Inference for development/e2e when a
+    # hosted Inference Providers account is unavailable. Serves the same
+    # all-MiniLM-L6-v2 model at an OpenAI-compatible /v1/embeddings endpoint.
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8@sha256:8de25e75ce39617f17f2f6c77d60a4f75b65e779ed5005420eb1400072a15c1c
+    container_name: ruby-veterinary-embeddings
+    command: ["--model-id", "sentence-transformers/all-MiniLM-L6-v2", "--port", "80"]
+    ports:
+      - "8080:80"
+    volumes:
+      - embeddingdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:80/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 volumes:
   pgdata:
   seaweedfsdata:
+  embeddingdata:
